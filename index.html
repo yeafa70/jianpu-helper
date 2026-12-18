@@ -157,6 +157,17 @@
 
 
 
+  #audioSetup { width:min(440px,94vw); max-height:92dvh; overflow:auto; margin:auto; border:1px solid var(--line); border-radius:18px; padding:22px; background:white; color:var(--ink); box-shadow:0 18px 60px #12244935; }
+  #audioSetup::backdrop { background:#11243e70; }
+  #audioSetup h2 { font-size:20px; color:var(--navy2); margin:0 0 6px; }
+  #audioName { overflow-wrap:anywhere; color:var(--muted); font-size:14px; }
+  #audioSetup .grid2 { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  #audioSetup input[type=number] { width:100%; padding:9px; font:inherit; border:1px solid #cfd6e4; border-radius:10px; }
+  #audioSetup .tip { margin:10px 0 16px; line-height:1.55; }
+  #audioSetup .btn-teal { flex:1; }
+  #tempoTools { width:100%; gap:8px; font-size:14px; }
+  #tempoTools button { padding:5px 10px; font-size:14px; }
+  #tempoInfo { color:var(--navy2); }
   #recBox { margin:12px 0 4px; border:1px solid var(--line); border-radius:14px; padding:10px 12px; background:#fbfcff; }
   #recBox .rh { font-weight:700; font-size:15px; color:var(--navy2); }
   #recBox .rs { font-weight:400; font-size:13px; color:var(--muted); }
@@ -506,10 +517,30 @@
 </style>
 </head>
 <body>
+<dialog id="audioSetup" aria-labelledby="audioTitle">
+  <form id="audioForm">
+    <h2 id="audioTitle">音檔扒譜設定</h2>
+    <div id="audioName"></div>
+    <label for="afMode" class="lab">扒譜模式</label>
+    <select id="afMode" autofocus>
+      <option value="single">純單旋律（清唱／單音樂器）</option>
+      <option value="multi">多聲部（含伴奏）</option>
+    </select>
+    <label for="afDst" class="lab">轉成</label>
+    <select id="afDst"></select>
+    <div class="grid2">
+      <div><label for="afBeats" class="lab">拍號</label><select id="afBeats"></select></div>
+      <div><label for="afBpm" class="lab">速度 BPM（選填）</label><input id="afBpm" type="number" min="30" max="300" step="1" placeholder="自動偵測"></div>
+    </div>
+    <label class="chk"><input id="afSimple" type="checkbox" checked>簡化節奏（合併碎拍，推薦）</label>
+    <p class="tip">清唱可直接辨識。已知速度時可填入 BPM，系統會依指定速度排譜。想保留快速裝飾音，可取消簡化節奏。</p>
+    <div class="acts"><button id="afCancel" type="button">取消</button><button type="submit" class="btn-teal" id="afStart">開始扒譜</button></div>
+  </form>
+</dialog>
 <header class="top"><div class="in">
   <div class="logo">♪</div>
   <div class="brand">
-    <h1>簡譜好幫手 <span class="tag">免安裝・離線可用</span><span class="tag lock">🔒 本機端離線處理，檔案不上傳</span><span class="ver" title="工具的版本日期，回報問題時可以告訴我">版本 2026/12/18 R4・MusicXML 匯入與匯出</span></h1>
+    <h1>簡譜好幫手 <span class="tag">免安裝・離線可用</span><span class="tag lock">🔒 本機端離線處理，檔案不上傳</span><span class="ver" title="工具的版本日期，回報問題時可以告訴我">版本 2026/12/18 R5・音檔扒譜優化</span></h1>
     <p>匯入 MusicXML、簡譜 PDF／圖片或音檔 → 自動辨識數字、歌詞與分部（音檔自動扒譜）→ 轉調 → 校對 → 下載整齊的新譜</p>
   </div>
   <nav class="pages"><button data-page="tool" class="on">🎼 編譜工具</button><button data-page="guide">📖 使用說明</button><button data-page="guide" data-sec="g13">👤 關於開發者</button></nav>
@@ -522,7 +553,7 @@
     <div id="drop">
       <div class="ic">📄</div>
       <div class="t1">點擊選擇或將檔案拖曳至此</div>
-      <div class="t2">樂譜：MusicXML（.musicxml / .xml / .mxl）、文字型 PDF、掃描 PDF、手機拍照 JPG / PNG（多頁的譜可以一次選好幾個檔案）<br>🎵 音檔：MP3、WAV、M4A…會自動扒譜；沒有音檔可以用左邊的「🎤 錄音扒譜」</div>
+      <div class="t2">樂譜：MusicXML（.musicxml / .xml / .mxl）、文字型 PDF、掃描 PDF、手機拍照 JPG / PNG（多頁的譜可以一次選好幾個檔案）<br>🎵 音檔：MP3、WAV、M4A…選好模式與調性後，按「開始扒譜」；沒有音檔可以用左邊的「🎤 錄音扒譜」</div>
       <span class="browse">瀏覽檔案</span>
       <div id="fname"></div>
     </div>
@@ -543,9 +574,11 @@
       <div id="recMsg" class="rmsg"></div>
       <div class="rmsg recLegal">⚖ 請只錄你有權使用的音樂，例如自己或樂團的演奏、已取得授權的音檔。</div>
       <div class="grid2" style="margin-top:8px">
-        <div class="full"><span class="lab">扒譜模式（音檔、錄音用）</span><select id="tcMode">
-          <option value="multi">多聲部（流行歌、有伴奏）：先分離人聲再挑主旋律</option>
-          <option value="single">單旋律（清唱、直笛、單音樂器）：直接辨識</option></select></div>
+        <div class="full"><label class="lab" for="tcMode">錄音扒譜模式</label><select id="tcMode">
+          <option value="multi">多聲部（含伴奏）</option>
+          <option value="single">純單旋律（清唱／單音樂器）</option></select></div>
+        <div class="full"><label class="lab" for="tcDst">轉成</label><select id="tcDst"></select></div>
+        <label class="full chk"><input type="checkbox" id="tcSimple" checked>簡化節奏（合併碎拍，推薦）</label>
         <div><span class="lab">拍號</span><select id="tcBeats">
           <option value="0">自動判斷</option>
           <option value="2">2/4</option>
@@ -597,7 +630,7 @@
         <li>💾 自己存檔請選「完整專案 PDF」，含所有聲部與設定。傳給團員請用「分享 PDF」，只有列印頁面。要一起改譜可用「選取聲部 PDF」。</li>
         <li>🎼 自動編新聲部：原譜只有一個旋律時，可以在左邊「👥 分部」按「產生新聲部」，自動配一個第二部。「跟著主旋律」是配三度、六度；「有變化的對位聲部」會在主旋律拉長音時流動、和主旋律反方向走，比較有起伏，按「🎲 換一個版本」可以換不同編法。這是草稿，請試聽後再修改。</li>
         <li>🎚 樂團分部譜：「分部」選自動偵測或指定幾部，同一組的第 1、2、3 部會上下對齊排成總譜。在左邊「👥 分部」可以替每一部取名字、選樂器檢查音域（超出的音會標紅色）、單獨把某一部升降八度；在新譜預覽上方「🖨 列印」可以只印某一部的分譜給該樂器的團員。</li>
-        <li>🎵 上傳音檔（MP3、WAV…）會自動扒出主旋律，判斷速度、小節與調性，轉成「轉成」所選的調。有伴奏的歌曲難免有錯音、節拍誤差（前奏、間奏可能扒到伴奏），請用「對照播放」邊聽邊在編輯區修改。</li>
+      <li>🎵 選音檔後，先指定扒譜模式、調性，再按「開始扒譜」。可填入已知速度，或讓系統自動判斷。請搭配「對照播放」檢查旋律。</li>
       </ul>
     </details>
   </section>
@@ -617,6 +650,11 @@
           <button id="playAll" class="btn-line">▶ 試聽</button><button id="playStop" class="btn-line">■ 停止</button><button id="dlMp3" class="btn-line" title="把目前選的聲部存成 MP3，給團員練習">⬇ MP3</button><button id="dlMidi" class="btn-line" title="存成 MIDI 檔：可以用 JP-Word 等打譜軟體「匯入 MIDI」打開（歌詞、和弦不會帶過去）">⬇ MIDI</button><button id="dlMusicXML" class="btn-line" title="依列印勾選的聲部匯出實際音高，保留歌詞與和弦，勾選雙調對照會一併匯出兩個可演奏聲部">⬇ MusicXML（依列印聲部）</button></span>
       </div>
       <div id="audioBar" class="acts" hidden style="margin-top:12px; background:#f7f9fd; border:1px solid var(--line); border-radius:12px; padding:10px 14px">
+        <div class="acts" id="tempoTools">
+          <b id="tempoInfo" aria-live="polite"></b>
+          <button type="button" id="tempoHalf" title="按一半拍速重新排譜">速度 ÷2</button>
+          <button type="button" id="tempoDouble" title="按兩倍拍速重新排譜">速度 ×2</button>
+        </div>
         <b style="color:var(--muted); margin-right:4px">🎧 對照播放</b>
         <button id="pOrig" class="btn-line">▶ 原曲</button>
         <button id="pMel" class="btn-line">▶ 扒出的旋律</button>
@@ -1127,11 +1165,12 @@ G       Em      C       D7
         <tr><td>電腦做的 PDF</td><td>可辨識數字和歌詞，建議對照原稿校正。</td></tr>
         <tr><td>掃描的 PDF、手機拍的照片（JPG、PNG）</td><td>可以用。拍照時光線要亮、手機要正對譜面、紙要攤平，辨識才會準。</td></tr>
         <tr><td>一首歌分成好幾個檔案</td><td>一次全部選起來，工具會照檔名順序接成一首（例如 第1頁、第2頁…）。</td></tr>
-        <tr><td>音檔（MP3、WAV、M4A…）</td><td>會自動「扒譜」：聽出旋律、拍子和調，寫成簡譜。有伴奏的歌曲也可以，但一定要校對。</td></tr>
+        <tr><td>音檔（MP3、WAV、M4A…）</td><td>選檔後，清唱或單音樂器選「純單旋律」，有伴奏選「多聲部」。預設保持偵測到的原調，也能指定其他調。按「開始扒譜」才會讀取音檔。</td></tr>
         <tr><td>🎙 錄音扒譜</td><td>沒有音檔時，可以用左邊功能列的「🎤 錄音扒譜」：錄下正在播放的音樂或現場演奏，錄完自動扒譜（見下面說明）。</td></tr>
         <tr><td>含專案資料的 PDF、文字譜 .txt</td><td>直接接著修改，不用重新辨識（見第 10 項）。</td></tr>
       </table>
       <div class="tipbox tip"><b>MusicXML 匯入</b>　同時發聲的音會拆成獨立聲部，最多 8 部、600 小節、16,000 個音符或休止符，解壓後上限 12 MB。本工具匯出的雙調譜若成對且內容相符，會自動恢復「雙調對照」。其他譜依實際音高換算到起始調，小調使用關係大調。只採起始速度，略過裝飾小音符，不還原原始版面與全部演奏記號。變拍、非三連音的特殊連音、無固定音高的打擊樂請先分段或分部匯出。</div>
+      <div class="tipbox tip"><b>清唱與慢歌</b>　「簡化節奏」會合併同音碎拍、填補極短氣口。若原曲有密集快音，可取消勾選。自動偵測遇到快拍且長音多時會嘗試折半，手填速度則照指定值。扒譜後，請先對照原曲，必要時按「速度 ÷2」或「速度 ×2」重排小節，再開始改譜。這兩個按鈕會沿用原始辨識結果，修改過的譜需先另存。</div>
       <div class="tipbox warn">⚠ <b>注意：</b>檔案只在這台電腦上處理，不會上傳到網路，所以沒有網路也能用。</div>
       </div></div>
       <h3>🎙 錄音扒譜（左邊功能列的「🎤 錄音扒譜」）</h3>
@@ -5243,6 +5282,80 @@ function segment(path, on, nm, minf = 6) {
   }
   return res;
 }
+// 以候選拍速衡量長音占比，避免少數尾音或密集快歌誤觸半速。
+function suggestsHalfTime(notes, bpm) {
+  if (bpm < 138 || notes.length < 6) return false;
+  const per = FPS * 60 / bpm;
+  let total = 0, held = 0, count = 0, fast = 0;
+  notes.forEach(([s, e], i) => {
+    const d = Math.min(4, (e - s) / per);
+    total += d;
+    if (d >= 1.5) { held += d; count++; }
+    if (i && s - notes[i - 1][0] < .75 * per) fast++;
+  });
+  return count >= notes.length * .18 && held >= total * .42 && fast < notes.length * .5;
+}
+
+// 先消除短促的抖音回跳，保留有明顯新起音的同音重奏。單位為模型影格。
+function cleanNotes(notes, per) {
+  const out = [], breath = Math.min(.30 * per, .20 * FPS);
+  for (const [s, e, p, attack] of notes) {
+    let prev = out[out.length - 1], left = out[out.length - 2];
+    if (left && left[2] === p && Math.abs(prev[2] - p) === 1 &&
+        prev[1] - prev[0] < .18 * per && prev[3] < .72 && attack < .8 &&
+        s - left[1] < .26 * per && left[1] - left[0] >= .35 * per) {
+      left[1] = e; out.pop(); continue;
+    }
+    if (prev && s - prev[1] <= breath) {
+      const tiny = Math.min(e - s, prev[1] - prev[0]) < .30 * per;
+      if (prev[2] === p && ((tiny && attack < .82) || (attack < .54 && s - prev[1] < .16 * per))) {
+        prev[1] = e; continue;
+      }
+      prev[1] = s;
+    }
+    out.push([s, e, p, attack]);
+  }
+  return out;
+}
+
+// 每個起音只在原位置前後一格內找落點，同時考慮相鄰音，避免逐音四捨五入造成重疊。
+// 半拍優先，真正密集的十六分音群保留細格；快過格線的裝飾音不推遲後面整串音。
+function simpleGrid(notes, per, ph) {
+  const grid = per / 4, clean = cleanNotes(notes, per);
+  const position = f => (f - ph) / grid;
+  let states = [{ at: -Infinity, cost: 0 }];
+  for (let i = 0; i < clean.length; i++) {
+    const x = position(clean[i][0]), next = [];
+    const rapid = (i > 0 && clean[i][0] - clean[i-1][0] < .32 * per &&
+      (clean[i][1] - clean[i][0] < .32 * per || (i > 1 && clean[i][0]-clean[i-2][0] < .64 * per))) ||
+      (i+2 < clean.length && clean[i+2][0] - clean[i][0] < .64 * per);
+    for (let at = Math.ceil(x-1.04); at <= x+1.04; at++) {
+      let best = null;
+      for (const prev of states) {
+        if (prev.at >= at) continue;
+        const cost = prev.cost + (x-at)**2 + (at % 2 && !rapid ? 1.05 : 0);
+        if (!best || cost < best.cost) best = { i, at, cost, prev, rapid };
+      }
+      if (best) next.push(best);
+    }
+    if (next.length) states = next;
+  }
+  const out = [];
+  let node = states.reduce((a,b) => a.cost < b.cost ? a : b);
+  while (node.prev) {
+    const [,e,p] = clean[node.i], a = node.at, next = out[out.length-1];
+    let b = Math.max(a+1, node.rapid ? Math.round(position(e)) : 2 * Math.round(position(e)/2));
+    if (next) {
+      const gap = position(clean[next[3]][0]) - position(e);
+      if (gap < 1.22 || (next[0]-b === 1 && gap < 1.6)) b = next[0];
+      b = Math.min(b,next[0]);
+    }
+    out.push([a,b,p,node.i]);
+    node = node.prev;
+  }
+  return out.reverse().map(([a,b,p]) => [a,b,p]);
+}
+
 function quantize(notes, per, ph, sub = 4) {
   const g = per / sub, q = [];
   for (let i = 0; i < notes.length - 1; i++) if (notes[i + 1][0] - notes[i][1] < 0.75 * g) notes[i][1] = notes[i + 1][0];
@@ -5387,24 +5500,40 @@ async function transcribe(arrayBuffer, opt, progress) {
   const { note, onset, F } = await infer(center, (r) => progress("辨識音高中…", 0.3 + 0.55 * r));
   progress("分析速度與小節…", 0.87); await tick();
   const { flux, chroma, F: F2 } = fluxChroma(mid);
-  const { bpm, per, ph } = tempo(flux, +opt.bpm || 0);
   const path = melody(note, F);
-  let notes = segment(path, onset, note);
-  const SUB = 4;                                       // 每拍切 4 格（十六分音符）
-  const q = quantize(notes.map(n => n.slice()), per, ph, SUB);
+  const notes = segment(path, onset, note);
+  if (!notes.length) throw Error("沒有辨識到明確旋律，請檢查音量或切換扒譜模式。");
+  for (const n of notes) {
+    let attack = 0;
+    for (let i = n[0]; i < Math.min(n[0]+6, n[1]); i++) attack = Math.max(attack, onset[i*88+n[2]-21]);
+    n.push(attack);
+  }
+  const rawBpm = tempo(flux, opt.bpm).bpm;
+  const halved = !opt.bpm && suggestsHalfTime(notes, rawBpm);
+  const analysis = { notes, flux, chroma, F2, rawBpm, opt, keyName: PC_NAME[keyOf(notes)] };
+  const result = rescore(analysis, Math.round(halved ? rawBpm / 2 : rawBpm));
+  progress("完成", 1);
+  return { ...result, orig, analysis, halved, bpmFixed: !!opt.bpm };
+}
+
+// 重新排譜只保留拍點、和聲與切音資料，不重新解碼或執行模型。
+function rescore(analysis, bpm) {
+  const { notes, flux, chroma, F2, opt, keyName } = analysis;
+  const { per, ph } = tempo(flux, bpm);
+  const SUB = 4;
+  const q = opt.simple !== false ? simpleGrid(notes, per, ph) : quantize(notes.map(n => n.slice()), per, ph, SUB);
+  if (!q.length) throw Error("沒有足夠音符排譜，請調整拍速。");
   // 拍號：使用者指定 2/3/4，或自動判斷（3/4 與 4/4 二選一）
   let beats = [2, 3, 4].includes(+opt.beats) ? +opt.beats : 0, k0, beatsAuto = false;
   if (beats) k0 = barPhase(q, chroma, F2, per, ph, SUB, beats);
   else { ({ beats, k0 } = guessBeats(q, chroma, F2, per, ph, SUB)); beatsAuto = true; }
-  const tonic = keyOf(notes);
-  const keyName = PC_NAME[tonic];
-  const text = toScoreText(q, k0, keyName, opt.dst, opt.spell, opt.oct, { title: opt.title, bpm }, SUB, beats);
+  const dst = opt.dst === "original" ? keyName : opt.dst;
+  const text = toScoreText(q, k0, keyName, dst, opt.spell, opt.oct, { title: opt.title, bpm }, SUB, beats);
   // 樂譜第一小節在原曲的時間（給對照播放用）
   const barLen = SUB * beats;
   const grid = per / SUB, barGrid = (q.length ? Math.floor((q[0][0] - k0 * SUB) / barLen) * barLen + k0 * SUB : 0);
   const startSec = (ph + barGrid * grid) / FPS;
-  progress("完成", 1);
-  return { text, bpm, keyName, startSec, orig, nNotes: q.length, beats, beatsAuto, bpmFixed: +opt.bpm > 0 };
+  return { text, bpm, dst, keyName, startSec, nNotes: q.length, beats, beatsAuto };
 }
 
 // ───── 播放：原曲／扒出的旋律（依目前文字譜） ─────
@@ -5526,7 +5655,7 @@ function play(sc, withOrig, orig, startSec, vol = 0.5, opt = {}) {
   const t0 = ctx.currentTime + 0.15;
   if (withOrig && orig) {
     const s = ctx.createBufferSource(); s.buffer = orig; const g = ctx.createGain(); g.gain.value = withOrig === "only" ? 1 : 0.45;
-    s.connect(g).connect(ctx.destination); s.start(t0, Math.max(0, startSec)); playing.push(s);
+    s.connect(g).connect(ctx.destination); s.start(t0 + Math.max(0, -startSec), Math.max(0, startSec)); playing.push(s);
   }
   if (withOrig !== "only") { const r = scheduleScore(ctx, sc, t0, vol, opt); playing.push(...r.nodes); runCues(r.cues, r.end, opt.onCue); }
 }
@@ -5615,7 +5744,7 @@ async function encodeMp3(x, SR, onProgress = () => {}) {
   onProgress(1);
   return { blob: new Blob(out, { type: "audio/mpeg" }), seconds: x.length / SR };
 }
-return { transcribe, play, stop, toMp3, toMidi, fileToMp3, isAudio: (f) => /^audio\//.test(f.type) || /\.(mp3|wav|m4a|aac|ogg|flac|wma|opus|webm)$/i.test(f.name) };
+return { transcribe, rescore, play, stop, toMp3, toMidi, fileToMp3, isAudio: (f) => /^audio\//.test(f.type) || /\.(mp3|wav|m4a|aac|ogg|flac|wma|opus|webm)$/i.test(f.name) };
 })();
 </script>
 <script>/* 簡譜好幫手 — ① 點選編輯器：直接看簡譜、點一下就能改 */
@@ -6700,6 +6829,9 @@ window.__jp = st;
 const keyOpts = JP.KEY_NAMES.map(k => `<option value="${k}">1=${k}</option>`).join("");
 $("#src").innerHTML = `<option value="auto">自動偵測</option>` + keyOpts;
 $("#dst").innerHTML = keyOpts; $("#dst").value = "C";
+const audioKeys = '<option value="original">保持原調（依偵測結果）</option>' + keyOpts;
+$("#afDst").innerHTML = $("#tcDst").innerHTML = audioKeys;
+$("#afBeats").innerHTML = $("#tcBeats").innerHTML;
 
 // 中文字型需要的 CMap（內嵌，離線可用）
 const CMAPS = JSON.parse(document.getElementById("cmaps").textContent);
@@ -6749,7 +6881,8 @@ function sizeOk(files) {
 }
 // 多個檔案 → 依檔名順序合成一份 PDF
 async function pick(files) {
-  if (!sizeOk(files)) return;
+  if (st.busy || $("#audioSetup").open || !sizeOk(files)) return;
+  if (files.length === 1 && AUDIO.isAudio(files[0])) return prepareAudio(files[0]);
   if (files.length>1 && files.some(MusicXMLImport.accepts)) return status("MusicXML 請一次匯入一首，勿與其他檔案合併。","err");
   if (files.length === 1) return load(files[0]);
   const audio = files.filter(f => AUDIO.isAudio(f));
@@ -6815,7 +6948,7 @@ async function load(file) {
   try {
     st.bytes = new Uint8Array(await file.arrayBuffer());
     $("#audioBar").hidden = true; AUDIO.stop();
-    if (AUDIO.isAudio(file)) { await loadAudio(file); return; }
+    st.audio = null;
     if (/\.txt$/i.test(file.name) || file.type === "text/plain") { loadTxt(new TextDecoder().decode(st.bytes).replace(/^\ufeff/, ""), file.name); return; }
     if (/\.pdf$/i.test(file.name) || file.type === "application/pdf") {
       const pj = await readProject(st.bytes);
@@ -7262,23 +7395,106 @@ function setMode(mode) {
 document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
 
 // ───── 🎵 音檔自動扒譜 ─────
-async function loadAudio(file) {
-  st.kind = "audio"; st.pages = [];
-  const dst = $("#dst").value, base = file.name.replace(/\.[^.]+$/, "");
-  const bpmIn = Math.round(+$("#tcBpm").value || 0), bpmOk = bpmIn >= 30 && bpmIn <= 300;
-  $("#tcHint").textContent = "";
-  const res = await AUDIO.transcribe(st.bytes.buffer, { dst, spell: $("#spell").value, oct: +$("#oct").value, title: base,
-      tmode: $("#tcMode").value, beats: +$("#tcBeats").value, bpm: bpmOk ? bpmIn : 0 },
-    (m, p) => { status(m + (p > 0 && p < 1 ? `（${Math.round(p * 100)}%）` : "")); progress(p); });
-  st.audio = res; st.base = base; st.dst = dst; st.fromPlain = true; st.scoreKey = dst; st.scoreOct = +$("#oct").value;
-  $("#score").value = res.text;
-  $("#mode").value = "score"; setMode("score"); setReady(true); renderScore(); showTab("view");
-  $("#detected").textContent = `偵測到原調：1=${res.keyName}，速度${res.bpmFixed ? "（您指定）" : "約"} ${Math.round(res.bpm)}，${res.beats}/4 拍`; $("#detected").className = "ok";
-  $("#tcHint").textContent = (res.beatsAuto ? `拍號判斷為 ${res.beats}/4，若不對請在「拍號」改選後重扒。` : `拍號：${res.beats}/4（您指定）。`) +
-    ($("#tcBpm").value && !bpmOk ? "　速度要填 30～300 之間的數字，這次改用自動判斷。" : "");
-  $("#audioBar").hidden = false;
-  status(`扒譜完成：共 ${res.nNotes} 個音。請用「對照播放」邊聽邊在編輯區校對。`, "ok");
+let pendingAudio = null;
+function prepareAudio(file) {
+  pendingAudio = file;
+  $("#audioForm").reset();
+  $("#audioName").textContent = file.name;
+  $("#audioSetup").showModal();
 }
+$("#afCancel").addEventListener("click", () => $("#audioSetup").close());
+$("#audioSetup").addEventListener("close", () => { if (!$("#audioSetup").open) pendingAudio = null; });
+$("#audioForm").addEventListener("submit", e => {
+  e.preventDefault();
+  if (!pendingAudio || st.busy) return;
+  const file = pendingAudio;
+  pendingAudio = null;
+  $("#audioSetup").close();
+  loadAudio(file, "af");
+});
+
+function showAudioResult(res) {
+  st.audio = res;
+  const opt = res.analysis.opt;
+  $("#src").value = "auto";
+  $("#dst").value = st.dst = st.scoreKey = res.dst;
+  st.scoreOct = opt.oct;
+  $("#score").value = res.text;
+  $("#mode").value = "score"; setMode("score");
+  $("#scorePane").hidden = false; $("#overlayPane").hidden = true;
+  setReady(true); renderScore(); showTab("view");
+  let layout = "";
+  if (opt.simple && $("#layoutMsg").textContent) {
+    const current = $("#perLine");
+    if (current.value !== "0") { current.value = "0"; renderScore(); }
+    if ($("#layoutMsg").textContent && $("#eqBar").checked) {
+      $("#eqBar").checked = false;
+      renderScore();
+    }
+    showTab("edit");
+    layout = "已改用自動分行。";
+  }
+  const speed = res.halved ? "自動折半 " + Math.round(res.analysis.rawBpm) + " → " :
+    res.bpmFixed ? "指定 " : "偵測 ";
+  const info = "原調 1=" + res.keyName + " · " + res.beats + "/4 拍 · " + speed + res.bpm + " BPM";
+  $("#tcHint").textContent = opt.recording ? info : "";
+  $("#tempoInfo").textContent = info;
+  $("#detected").textContent = info;
+  $("#detected").className = "ok";
+  $("#tempoHalf").disabled = res.bpm < 60;
+  $("#tempoDouble").disabled = res.bpm > 150;
+  $("#audioBar").hidden = false;
+  status("扒譜完成，共 " + res.nNotes + " 個音。" + layout + " 請先對照播放確認拍速，再開始編輯。", "ok");
+}
+async function loadAudio(file, prefix) {
+  if (st.busy) return false;
+  const field = id => $("#" + prefix + id);
+  const base = file.name.replace(/\.[^.]+$/, "");
+  const bpm = Math.round(+field("Bpm").value);
+  const opt = { title: base.replace(/[\r\n]+/g, " "), recording: prefix === "tc", tmode: field("Mode").value, dst: field("Dst").value,
+    simple: field("Simple").checked, beats: +field("Beats").value, bpm: bpm >= 30 && bpm <= 300 ? bpm : 0,
+    spell: $("#spell").value, oct: +$("#oct").value };
+  st.busy = true;
+  AUDIO.stop();
+  try {
+    const res = await AUDIO.transcribe(await file.arrayBuffer(), opt,
+      (m,p) => { status(m + (p > 0 && p < 1 ? "（" + Math.round(p*100) + "%）" : "")); progress(p); });
+    if (!switchWork()) { status("已保留原譜。"); return false; }
+    Object.assign(st,{file,base,kind:"audio",bytes:null,pages:[],outBytes:null,scoreText:null,
+      scoreFile:null,fromPlain:true,autoGo:false,partCfg:[],partsWarn:"",textOld:"",textNew:""});
+    $("#fname").textContent = file.name;
+    $("#partRows").dataset.sig = "";
+    $("#go").disabled = true;
+    st.ocUndo = null;
+    $("#ocUndo").disabled = $("#hUndo").disabled = $("#hAgain").disabled = true;
+    $("#playPart").value = "all";
+    $("#oct").value = String(opt.oct); $("#spell").value = opt.spell;
+    showAudioResult(res);
+    return true;
+  } catch (e) {
+    status("扒譜失敗：" + e.message, "err"); return false;
+  } finally { st.busy = false; progress(1); }
+}
+function retime(factor) {
+  const res = st.audio;
+  if (!res || st.busy) return;
+  const bpm = Math.round(res.bpm * factor);
+  if (bpm < 30 || bpm > 300) return;
+  if ($("#score").value !== res.text) {
+    if (!confirm("重新排譜會用原始辨識結果取代目前的修改。建議先取消並另存完整專案。仍要重排嗎？")) return;
+    if (!flushSave()) return status("暫存失敗，已保留修改。請先另存專案。", "err");
+  }
+  AUDIO.stop();
+  const next = AUDIO.rescore(res.analysis, bpm);
+  VED.clearHistory();
+  st.lastHarm = st.undoText = st.ocUndo = null;
+  $("#ocUndo").disabled = $("#hUndo").disabled = $("#hAgain").disabled = true;
+  $("#oct").value = String(res.analysis.opt.oct);
+  $("#spell").value = res.analysis.opt.spell;
+  showAudioResult({ ...res, ...next, halved:false, bpmFixed:true });
+}
+$("#tempoHalf").addEventListener("click", () => retime(.5));
+$("#tempoDouble").addEventListener("click", () => retime(2));
 // ───── 錄音扒譜 ─────
 (function () {
   const md = navigator.mediaDevices;
@@ -7337,8 +7553,8 @@ async function loadAudio(file) {
       const file = new File(chunks, name, { type: mt });
       st.lastRec = file;
       msg(`錄好了（${Math.floor(sec / 60)} 分 ${Math.round(sec % 60)} 秒），正在扒譜…`);
-      await load(file);
-      $("#recMsg").innerHTML = `已用錄音「${escapeHtml(file.name)}」扒譜完成。<a href="#" id="recSave">⬇ 把這段錄音存成 MP3</a>`;
+      const ok = await loadAudio(file, "tc");
+      $("#recMsg").innerHTML = (ok ? "扒譜完成" : "錄音已結束，未完成扒譜") + '。<a href="#" id="recSave">⬇ 把這段錄音存成 MP3</a>';
       $("#recSave").addEventListener("click", async (e) => {
         e.preventDefault();
         try {
