@@ -4,11 +4,11 @@
 
 把 MusicXML、簡譜圖片、PDF 或音檔整理成可修改的簡譜。可試聽、轉調、編輯歌詞與分部，也能把原調和另一個調排在一起，方便老師帶團練習。
 
-**[線上直接使用](https://yeafa70.github.io/jianpu-helper/)** · [下載離線版（ZIP）](https://github.com/yeafa70/jianpu-helper/archive/refs/heads/main.zip) · [晏知音 YouTube](https://www.youtube.com/@%E6%99%8F%E7%9F%A5%E9%9F%B3) · [回報問題](https://github.com/yeafa70/jianpu-helper/issues)
+**[線上直接使用](https://jianpu.buyhappygo.com/)** · [下載離線版（ZIP）](https://github.com/yeafa70/jianpu-helper/archive/refs/heads/main.zip) · [晏知音 YouTube](https://www.youtube.com/@%E6%99%8F%E7%9F%A5%E9%9F%B3) · [回報問題](https://github.com/yeafa70/jianpu-helper/issues)
 
 ## 第一次使用
 
-1. 用電腦版 Chrome 或 Edge 開啟[線上版](https://yeafa70.github.io/jianpu-helper/)。若要離線使用，請先下載並解壓縮 ZIP，再開啟 `index.html`。請保留同一層的 `assets` 資料夾，裡面有辨識用的模型。整包解壓後可離線用，請勿只下載 HTML。
+1. 用電腦版 Chrome 或 Edge 開啟[線上版](https://jianpu.buyhappygo.com/)。若要離線使用，請先下載並解壓縮 ZIP，再開啟 `index.html`。請保留同一層的 `assets` 資料夾，裡面有辨識用的模型。整包解壓後可離線用，請勿只下載 HTML。
 2. 在「檔案轉調」選擇樂譜，或把檔案拖進來。已有 MusicXML 時可直接匯入，PDF、圖片和音檔則需要辨識與校對。
 3. 在「校對修改」檢查音符、拍數和歌詞，按「試聽」核對。右上方「使用說明」有詳細操作圖解。
 4. 要留底，從「匯出」選「完整專案 PDF」。要傳給團員，只需列印頁面時選「分享 PDF」。

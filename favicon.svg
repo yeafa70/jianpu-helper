@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="簡譜好幫手">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1c2752"/>
+      <stop offset="60%" stop-color="#2747d3"/>
+      <stop offset="100%" stop-color="#3b5be8"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bg)"/>
+  <g fill="#ffffff">
+    <path d="M39 14v23.2a8.2 8.2 0 1 0 3.6 6.8V23.4l10-2.7v-6.3L39 18.1V14z"/>
+    <text x="11" y="29" font-family="system-ui, sans-serif" font-size="14" font-weight="800" fill="#a8c0ff">1 2 3</text>
+    <circle cx="14.5" cy="14.5" r="2.1" fill="#5fae9f"/>
+    <rect x="11" y="34" width="16" height="2.4" rx="1.2" fill="#5fae9f"/>
+  </g>
+</svg>
