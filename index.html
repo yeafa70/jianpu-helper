@@ -602,6 +602,9 @@
         <option value="3">原譜有 3 部（每 3 行是一組）</option>
         <option value="4">原譜有 4 部（每 4 行是一組）</option></select>
         <span class="tip" style="display:block;margin:4px 0 0;font-size:13px">只用來「讀」老師寫好的分部譜；工具不會自己編第二部。原譜只有一部請選自動偵測。</span></div>
+      <div class="full"><label for="pdfBars" class="lab">PDF 沒有小節線時</label>
+        <select id="pdfBars"><option value="meter">按拍號分小節（未標示用 4/4）</option><option value="line">每句一節（保留原譜行號順序）</option></select>
+        <span class="tip" style="display:block;margin-top:4px;font-size:13px">每句不一定剛好 4 拍。依拍號分節會保留時值，跨小節的音用連結線銜接。</span></div>
       <div><span class="lab">升降記號</span><select id="spell">
         <option value="auto">自動</option>
         <option value="sharp">一律用 #</option>
@@ -1082,11 +1085,11 @@ G       Em      C       D7
     prP.querySelector(".prQuick").innerHTML = Q.map((q, i) => `<button type="button" data-q="${i}" class="${JSON.stringify(q.f()) === cur ? "on" : ""}">${q.t}</button>`).join("");
     prP.querySelector(".prQuick").onclick = (e) => { const b = e.target.closest("button[data-q]"); if (b) prSet(P2 => { P2.parts = Q[+b.dataset.q].f(); }); };
     const ks = $("#dst"), pk = prP.querySelector(".prKey");
-    if (ks && pk.options.length !== ks.options.length) pk.innerHTML = ks.innerHTML;
+    if (ks && !pk.options.length) pk.replaceChildren(...Array.from(ks.options).filter(o => o.value !== "original").map(o => o.cloneNode(true)));
     pk.value = (P.dual && P.dual.key) || "C";
     prP.querySelector(".prDual").checked = !!(P.dual && P.dual.on);
     prP.querySelector(".prName").value = P.dual && P.dual.name != null ? P.dual.name : "長笛";
-    prP.querySelector(".prK0").textContent = "1=" + (($("#dst") && $("#dst").value) || "?") + "（原調）";
+    prP.querySelector(".prK0").textContent = "1=" + (($("#dst") && ($("#dst").value === "original" ? window.__jp?.dst : $("#dst").value)) || "?") + "（原調）";
   }
   prP.addEventListener("change", (e) => {
     const t = e.target, k = t.dataset.k;
@@ -1162,7 +1165,7 @@ G       Em      C       D7
       <table class="gt">
         <tr><th>可以上傳</th><th>說明</th></tr>
         <tr><td>MusicXML（.musicxml、.xml、.mxl）</td><td>在「檔案轉調」選檔或拖入，一次一首。直接讀取音符、分部、歌詞、和弦，不需影像辨識。可在編輯區校對、試聽、轉調與重新匯出。</td></tr>
-        <tr><td>電腦做的 PDF</td><td>可辨識數字和歌詞，建議對照原稿校正。</td></tr>
+        <tr><td>簡譜 PDF</td><td>預設保持原調。全新打譜遇到沒有小節線的簡譜，可依拍號連續分節，或選「每句一節」保留原譜句序。二重奏可辨識行首「一、二」，共用歌詞放在第一部下方。請對照原譜核對拍號、弱起、音高與歌詞。</td></tr>
         <tr><td>掃描的 PDF、手機拍的照片（JPG、PNG）</td><td>可以用。拍照時光線要亮、手機要正對譜面、紙要攤平，辨識才會準。</td></tr>
         <tr><td>一首歌分成好幾個檔案</td><td>一次全部選起來，工具會照檔名順序接成一首（例如 第1頁、第2頁…）。</td></tr>
         <tr><td>音檔（MP3、WAV、M4A…）</td><td>選檔後，清唱或單音樂器選「純單旋律」，有伴奏選「多聲部」。預設保持偵測到的原調，也能指定其他調。按「開始扒譜」才會讀取音檔。</td></tr>
@@ -2517,9 +2520,12 @@ function predict(feats, allowed = "01234567#b") {
     const best = [];
     for (let j = 0; j < X.length; j++) {
       if (!allowed.includes(Y[j])) continue;
-      const t = X[j]; let dot = 0;
+      const t = X[j];
+      const shape = (Math.abs(f[D] - t[D]) + Math.abs(f[D + 1] - t[D + 1])) * 0.8;
+      if (best.length === 5 && shape > best[4][0]+1e-5) continue;
+      let dot = 0;
       for (let i = 0; i < D; i++) dot += f[i] * t[i];
-      const d = (1 - dot) + (Math.abs(f[D] - t[D]) + Math.abs(f[D + 1] - t[D + 1])) * 0.8;
+      const d = (1 - dot) + shape;
       if (best.length < 5 || d < best[4][0]) { best.push([d, Y[j]]); best.sort((a, b) => a[0] - b[0]); if (best.length > 5) best.pop(); }
     }
     const cnt = {}; for (const [, l] of best) cnt[l] = (cnt[l] || 0) + 1;
@@ -2710,7 +2716,10 @@ function detectPage(img, opts = {}) {
     }
     res.keys = opts.keys;
   }
-  else if (!opts.skipKey) findKeyInImage(comps0, W, H, Hm, res, rgb, bw);
+  else if (!opts.skipKey) {
+    res.skipLooseKey = opts.hasKey;
+    findKeyInImage(comps0, W, H, Hm, res, rgb, bw);
+  }
   const excl = res.keys.map(k => k.box);
   digits = digits.filter(([c]) => !excl.some(r => c.x + c.w / 2 >= r.x0 - 3 && c.x + c.w / 2 <= r.x1 + 3 && c.y + c.h / 2 >= r.y0 - 3 && c.y + c.h / 2 <= r.y1 + 3));
 
@@ -2731,7 +2740,11 @@ function detectPage(img, opts = {}) {
       !(c.h > 0.8 * Hm && c.w < 0.35 * Hm) && !(c.w > 0.45 * Hm && c.h < 0.2 * Hm));
     // 標題區那種有「=」的速度標記：數字少、其他字多，會被下面這條擋掉
     const nReal = r.filter(e => e[1].l !== "1").length;
-    if (r.length >= 2 && nReal >= 1 && r.length >= 1.5 * others.length) keep = keep.concat(r);
+    // 句首灰色小序號與附點不算同一列的雜字，保留尾奏短句。
+    const left = Math.min(...r.map(e => e[0].x));
+    const clutter = others.filter(c => !(c.x+c.w < left && c.h < .72*Hm) && (c.h > .4*Hm || c.w > .4*Hm));
+    const numbered = others.some(c => c.x+c.w < left && c.h < .72*Hm && left-c.x < 3*Hm);
+    if ((r.length >= 2 && (nReal || numbered)) && r.length >= 1.5 * clutter.length) keep = keep.concat(r);
   }
   if (!keep.length) return res;
 
@@ -2814,6 +2827,8 @@ function detectPage(img, opts = {}) {
   const hlines = hl.map(c => [c.x, c.x + c.w, c.y + c.h / 2, c]);
   const vlines = vl.map(c => [c.x + c.w / 2, c.y, c.y + c.h, c]);
   attachMarks(res, dots, hlines, vlines);
+  // 後續只需幾何資訊，避免每個小圖塊都讓整頁連通元件標籤留在記憶體。
+  for (const list of [comps,hcomps,vcomps]) for (const c of list) { c.lab = null; c.mask = null; }
   res.geo = { Hm, dw, W, H, bw, comps, colored, blur, keepColor };
   return res;
 }
@@ -2852,7 +2867,7 @@ function findKeyInImage(comps, W, H, Hm, res, rgb, bw) {
     const eq = bars.filter(b => b.x > c.x + c.w * 0.5 && b.x - (c.x + c.w) < 0.9 * c.h && b.y > c.y && b.y + b.h < c.y + c.h);
     if (eq.length < 2) continue;
     const ex = Math.max(...eq.map(b => b.x + b.w));
-    let nx = zone.filter(o => o.x >= ex - 1 && o.x - ex < 0.9 * c.h && Math.abs((o.y + o.h) - (c.y + c.h)) < 0.5 * c.h).sort((a, b) => a.x - b.x);
+    let nx = zone.filter(o => o.x >= ex - 1 && o.x - ex < 2 * c.h && Math.abs((o.y + o.h) - (c.y + c.h)) < 0.5 * c.h).sort((a, b) => a.x - b.x);
     let acc = "", letter = null, parts = [c, ...eq];
     for (const o of nx.slice(0, 2)) {
       const q = lab.get(o);
@@ -2863,6 +2878,7 @@ function findKeyInImage(comps, W, H, Hm, res, rgb, bw) {
     if (letter) { mk(parts, acc + letter, "1="); return; }
   }
   // 單獨的 Eb、G（標題附近，前後都有空白）
+  if (res.skipLooseKey) return;
   for (const c of zone) {
     const p = lab.get(c); if (!"ABCDEFG".includes(p.l) || p.d > 0.3 || c.h < 0.8 * Hm) continue;
     const left = zone.some(o => o !== c && o.x + o.w <= c.x && c.x - (o.x + o.w) < 0.35 * c.h && Math.abs((o.y + o.h) - (c.y + c.h)) < 0.5 * c.h);
@@ -2891,9 +2907,15 @@ function attachMarks(res, dots, hlines, vlines) {
     let best = null, bd = 1e9;
     for (const n of notes) {
       const Hn = n.bottom - n.top;
-      if (Math.abs(dt.x - n.cx) > Math.max(n.width * 0.6, Hn * 0.35)) continue;
+      // 附點音符的低音點可能對準「數字＋附點」的中心，並非數字正下方。
+      const dx = dt.x - n.cx;
+      if (Math.abs(dx) > Math.max(n.width * .6, Hn * .35)) {
+        if ((dt.y <= n.bottom && dt.y >= n.top) || dx <= 0 || dx > .77 * Hn ||
+            !dots.some(d => d.x > dt.x && d.x < n.cx + 1.24*Hn && d.y > n.top + .23*Hn && d.y < n.bottom) ||
+            notes.some(m => m !== n && Math.abs(m.bottom-n.bottom) < .45*Hn && Math.abs(dt.x-m.cx) <= dx)) continue;
+      }
       let dd, sign;
-      if (n.top - 1.2 * Hn < dt.y && dt.y < n.top) { dd = n.top - dt.y; sign = 1; }
+      if (n.top - 0.82 * Hn < dt.y && dt.y < n.top) { dd = n.top - dt.y; sign = 1; }
       else if (n.bottom < dt.y && dt.y < n.bottom + 0.95 * Hn) { dd = dt.y - n.bottom; sign = -1; }
       else continue;
       if (dd < bd) { bd = dd; best = [n, sign]; }
@@ -2937,13 +2959,17 @@ function applyTranspose(pages, src, dst, spell, octShift) {
       if (kind === 0) { if (src === "auto") cur = o.name; continue; }
       const sk = src === "auto" ? cur : src;
       if (!sk) throw new Error("找不到原調（1=?），請在「原調」手動選擇。");
-      o.key = sk; o.nw = transpose(o.deg, o.acc, o.oct, sk, dst, spell, octShift);
+      o.key = sk;
+      o.nw = sk===dst && !octShift && spell==="auto" ? [o.deg,o.acc,o.oct] : transpose(o.deg,o.acc,o.oct,sk,dst,spell,octShift);
     }
   }
 }
 function toText(pages, style, which) {
   const lines = [];
   for (const p of pages) {
+    if(p.printed?.useText && !p.notes.length) {
+      lines.push(...p.printed.rows.map(r=>r.body)); continue;
+    }
     if (!p.notes.length) continue;
     const items = p.notes.map(n => [n.cx, n.bottom, n.bottom - n.top, which === "new" && n.nw ? noteText(...n.nw, style) : noteText(n.deg, n.acc, n.oct, style)]);
     const Hm = median(items.map(i => i[2])) || 10;
@@ -3109,19 +3135,93 @@ function splitChars(comps, lineH) {
   return out.filter(c => (c.x1 - c.x0) > 0.15 * lineH || (c.y1 - c.y0) > 0.4 * lineH);
 }
 
+// 原譜無小節線時，先按行對齊聲部、綁定歌詞，再各自沿同一拍尺切分。
+function meterBars(text) {
+  const sc=parse(text), ticks=64, cap=Math.round(beatsOf(sc.time)*ticks);
+  if (!cap || sc.errors.length) return text;
+  const sums=sc.parts.map(P=>P.measures.map(m=>m.items.reduce((a,it)=>a+durOf(it),0)));
+  // 不靠猜測填休止符，避免任一聲部失去原本的對位。
+  if (sums.some(row=>row.length!==sums[0].length || row.some((x,i)=>Math.abs(x-sums[0][i])>.001))) return text;
+  for(const P of sc.parts) {
+    const bars=[]; let used=0, items=[], lastNote=null;
+    const push=()=>{
+      const m={items,bar:"|",ln:Math.floor(bars.length/4)};
+      autoBeam(m,sc.time); bars.push(m); items=[]; used=0;
+    };
+    for (const M of P.measures) for(const it of M.items) {
+      let left=Math.round(durOf(it)*ticks);
+      if (it.t==="n") lastNote=it;
+      if (left<=cap-used) {
+        items.push(it); used+=left;
+        if(used===cap) push();
+        continue;
+      }
+      // 跨界附點音符拆成可表示的時值，只在起音處保留歌詞和註記。
+      const src=it.t==="-" ? lastNote : it;
+      if(!src) return text;
+      if(it.t==="-" && src.deg) {
+        const anchor=items.findLast(v=>v.t==="n");
+        if(anchor) anchor.slS=Math.max(1,anchor.slS||0);
+      }
+      let first=true;
+      while(left>0){
+        const room=Math.min(left,cap-used);
+        let len=1, ul=6, aug=0;
+        for(let u=0;u<=6;u++) for(let a=0;a<=2;a++){
+          const size=ticks*(2-2**(-a))/2**u;
+          if(Number.isInteger(size) && size<=room && size>len){len=size;ul=u;aug=a;}
+        }
+        const piece={...src,ul,aug,ann:first?it.ann:[],lyr:first?it.lyr:undefined,
+          slS:(first?it.slS||0:0)+(src.deg && len<left ? 1:0),
+          slE:(len===left?it.slE||0:0)+(src.deg && (!first || it.t==="-") ? 1:0)};
+        items.push(piece);used+=len;left-=len;first=false;
+        if(used===cap) push();
+      }
+    }
+    if(items.length) push();
+    if(bars.length) bars[bars.length-1].bar="|]";
+    P.measures=bars;
+  }
+  sc.measures=sc.parts[0].measures;
+  return serialize(sc);
+}
 async function build(st, dst, srcKeyName, progress = () => {}, opts = {}) {
   const nWant = +opts.parts || 0;   // 0 = 自動偵測，1 = 單一旋律，2~4 = 固定幾部
   let sysId = 0, autoLinks = 0;
   const head = { title: "", subtitle: "", tempo: "", time: "4/4" };
   const sys = [];   // 每一行：{ tokens:[...], verses:[[...]] }
   let pi = 0;
-  const useOcr = await OCR.init();
+  const useOcr = st.pages.some(p=>!p.printed?.useText) && await OCR.init();
+  let pageKey=opts.src==="auto" ? st.pages.flatMap(p=>p.keys)[0]?.name : opts.src;
   for (const p of st.pages) {
     pi++;
+    if (opts.src==="auto" && p.keys.length) pageKey=p.keys[0].name;
+    // 明確使用文字簡譜語法的 PDF，直接沿用文字層，避免底線、逗號或「一」被二次 OCR。
+    if (p.printed?.useText) {
+      const info=p.printed;
+      if(info.title && pi===1)head.title=info.title;
+      if(info.meter)head.time=info.meter;
+      if(info.tempo)head.tempo=info.tempo;
+      const pairs=info.rows.length%2===0 && info.rows.every((r,i)=>r.label===(i%2)+1);
+      const shared=info.rows.length>=4 && info.rows.length%2===0 && info.rows.every((r,i)=>
+        i%2 ? !r.verses.length && r.notes.length===info.rows[i-1].notes.length : r.verses.length);
+      if(pairs || shared)autoLinks+=info.rows.length/2;
+      const count=nWant || (pairs || shared ? 2 : 1);
+      info.rows.forEach((r,i)=>{
+        const part=i%count;
+        if(!part)sysId++;
+        const line=pageKey===dst && !opts.oct ? r.body : transLine(r.body,pageKey,dst,opts.spell,opts.oct);
+        sys.push({line,verses:r.verses,sys:sysId,part,numbered:r.skip});
+      });
+      continue;
+    }
     const G = p.geo; if (!G || !p.notes.length) continue;
     const { Hm, dw, W, H, bw, comps, colored } = G;
     const cv = p.canvas;
+    for (const n of p.notes) { n.slS = 0; n.slE = 0; }
     const rows = groupRows(p.notes, Hm);
+    if (!rows.length) continue;
+    for (const r of rows) r.printed=p.printed?.rows.find(l=>Math.abs(l.y-r.base)<.6*Hm);
     // 小節線、延長線
     const marks = [];
     for (const m of p.marks) {
@@ -3150,7 +3250,7 @@ async function build(st, dst, srcKeyName, progress = () => {}, opts = {}) {
     // 夾在兩行中間的零星小數字（三連音的「3」、疊在一起的和弦音）：不是一行譜，拿掉，免得分部對不齊
     for (let i = rows.length - 1; i >= 0; i--) {
       const r = rows[i];
-      if (rows.length > 1 && r.notes.length <= 3 && !r.marks.some(m => m[2] !== "-")) rows.splice(i, 1);
+      if (rows.length > 1 && r.notes.length <= 3 && r.marks.length === 0 && r.notes.length < 2) rows.splice(i, 1);
     }
     // 行首（第一個音前面）的聲部名稱、括號：只留最靠近音符的那條小節線
     for (const r of rows) {
@@ -3161,6 +3261,16 @@ async function build(st, dst, srcKeyName, progress = () => {}, opts = {}) {
     }
     // 分部：哪幾行屬於同一組（總譜）
     {
+      // 只在音符左側的窄欄找「一」「二」，不能把歌詞的一或尾音延長線當成聲部。
+      for (const r of rows) {
+        const signs = comps.filter(c => c.x+c.w < r.x0-.48*Hm && c.x > r.x0-2.2*Hm &&
+          c.w > .24*Hm && c.w < .88*Hm && c.h < .14*Hm && Math.abs(c.y+c.h/2-r.base+.5*Hm)<.31*Hm);
+        const two = signs.some(a => signs.some(b => Math.abs(a.x+a.w/2-b.x-b.w/2)<.15*Hm &&
+          b.y-a.y>.15*Hm && b.y-a.y<.52*Hm));
+        r.label = r.printed?.label || (two ? 2 : signs.length ? 1 : 0);
+        r.numbered = r.printed?.skip || comps.some(c => c.x+c.w < r.x0-.4*Hm && c.x>r.x0-3.8*Hm && c.h>.26*Hm &&
+          c.h<.72*Hm && c.w<.55*Hm && Math.abs(c.y+c.h/2-r.base+.5*Hm)<.31*Hm);
+      }
       const link = rows.map(() => false);
       // 先用自動偵測看看原譜有沒有「分部」的跡象（就算使用者指定了幾部，也拿來提醒）
       if (rows.length > 1) {
@@ -3196,6 +3306,24 @@ async function build(st, dst, srcKeyName, progress = () => {}, opts = {}) {
           link[i] = vline || (aligned && gap < 3.2 * Hm && gap < 0.7 * gMax);
         }
       }
+      let pairs = 0, alignedPairs = 0;
+      for (let i=0; i+1<rows.length; i+=2) {
+        const a=rows[i], b=rows[i+1];
+        if (a.label===1 && b.label===2) pairs++;
+        const match = a.notes.filter(n=>b.notes.some(m=>Math.abs(n.cx-m.cx)<.3*Hm)).length;
+        if (Math.abs(a.x0-b.x0)<.5*Hm && match>=.82*Math.max(a.notes.length,b.notes.length) &&
+            a.notes.length>=4 && !b.numbered) alignedPairs++;
+      }
+      // 沒有聲部字樣時，檢查上行下方是否固定有歌詞、下行下方是否留白。
+      const hasWords=r=>comps.some(c=>c.x>=r.x0-.5*Hm && c.x<r.x1+.5*Hm && c.h>.41*Hm &&
+          c.h<.92*Hm && c.y>r.bot+.68*Hm && c.y<r.bot+1.85*Hm);
+      const sharedLyrics=rows.length>=4 && rows.every((r,i)=>i%2 ? !hasWords(r) : hasWords(r));
+      const duet = rows.length%2===0 && rows.length && (pairs*2>=rows.length*.6 ||
+        (rows.length>=4 && alignedPairs*2>=rows.length*.8 && (sharedLyrics || rows.filter(r=>r.numbered).length*2>=rows.length)) ||
+        (/二重奏|雙聲部/.test(head.title) && alignedPairs*2>=rows.length*.6));
+      if (duet) for(let i=0;i<rows.length;i++) link[i]=i%2===0;
+      if (duet || nWant===2 || pairs) for(const r of rows)
+        if (r.label) r.marks=r.marks.filter(m=>m[2]!=="-" || m[0]>=r.x0-.5*Hm);
       autoLinks += link.filter(Boolean).length;
       if (nWant === 1) link.fill(false);
       else if (nWant > 1) rows.forEach((r, i) => { link[i] = (i + 1) % nWant !== 0; });
@@ -3239,7 +3367,7 @@ async function build(st, dst, srcKeyName, progress = () => {}, opts = {}) {
       }
       // 第一條線要離數字夠近才算（避免把歌詞當底線）
       if (best.n && best.ys[0] - n.bottom > 0.35 * Hm) best = { n: 0, ys: [] };
-      n.ulN = Math.min(3, best.n); n.ulY = best.ys[0];
+      n.ulN = Math.min(3, n.printUl || best.n); n.ulY = best.ys[0];
     }
     const beamJoined = (a, b) => {
       if (!a.ulN || !b.ulN || a.ulY === undefined) return false;
@@ -3249,7 +3377,7 @@ async function build(st, dst, srcKeyName, progress = () => {}, opts = {}) {
       return on / Math.max(1, xb - xa + 1) > 0.85;
     };
     // 標題區（第一頁、第一行上方）
-    if (pi === 1 && useOcr) {
+    if (pi === 1 && useOcr && rows.length) {
       progress("辨識標題…");
       const yEnd = rows[0].top - 1.3 * Hm;
       const prof = new Int32Array(Math.max(0, Math.floor(yEnd)));
@@ -3270,11 +3398,18 @@ async function build(st, dst, srcKeyName, progress = () => {}, opts = {}) {
         for (const q of texts) {
           if (q === big) continue;
           const tm = /[=＝\-]\s*(\d{2,3})\b/.exec(q.t); if (tm) head.tempo = tm[1];
+          const meter=/(?:^|\s)([23456789]|1[012])\s*\/\s*(2|4|8|16)(?!\d)/.exec(q.t);
+          if(meter)head.time=meter[1]+"/"+meter[2];
           let rest = q.t.replace(/[♩J]?\s*[=＝]\s*\d{2,3}/g, " ").replace(/1\s*[=＝]\s*[#b♭♯]?[A-G][#b♭♯]?/g, " ")
             .replace(/(^|\s)[A-G][b#♭♯]?(?=\s|$)/g, " ").replace(/\b\d\s*\/\s*\d\b/g, " ").replace(/^\d+\s*/, "").trim();
-          if (rest.length >= 2 && !/\d/.test(rest) && /[A-Za-z\u4e00-\u9fff]{2,}/.test(rest) && !head.subtitle) head.subtitle = rest;
+          if (rest.length >= 2 && !/原調簡譜|^主歌|^副歌|^橋段/.test(rest) && !/\d/.test(rest) && /[A-Za-z\u4e00-\u9fff]{2,}/.test(rest) && !head.subtitle) head.subtitle = rest;
         }
       }
+    }
+    if (p.printed) {
+      if (p.printed.meter) head.time=p.printed.meter;
+      if (pi===1 && p.printed.title) head.title=p.printed.title;
+      if (p.printed.tempo) head.tempo=p.printed.tempo;
     }
     // 彩色註記（Fill A、D.C、Fine…）
     const anns = [];
@@ -3313,6 +3448,7 @@ async function build(st, dst, srcKeyName, progress = () => {}, opts = {}) {
       const nextTop = ri + 1 < rows.length ? rows[ri + 1].top - 0.9 * Hm : H;
       const y1 = Math.round(Math.min(nextTop, r.bot + 4.5 * Hm, H));
       r.verses = [];
+      if (r.printed?.verses.length) { r.verses=r.printed.verses; continue; }
       if (y1 - y0 < 0.4 * Hm) continue;
       const prof = new Int32Array(y1 - y0);
       // 只看這一行音符的左右範圍（避開左側括號、聲部名稱）
@@ -3324,11 +3460,21 @@ async function build(st, dst, srcKeyName, progress = () => {}, opts = {}) {
       const merged = [];
       for (const L of lines) { const P = merged[merged.length - 1]; if (P && L[0] - P[1] < 0.2 * Hm) P[1] = L[1]; else merged.push(L.slice()); }
       for (const [la, lb] of merged) {
-        if (lb - la < 0.5 * Hm) continue;
+        if (lb - la < 0.45 * Hm || la > r.bot+2.8*Hm) continue;
+        // 左欄黑色短直條是段落標題的標記。
+        if (comps.some(c=>c.x<r.x0-.75*Hm && c.w<.36*Hm && c.h>Hm && c.h<2.5*Hm && c.y<=la+Hm*.2 && c.y+c.h>=lb-.2*Hm)) continue;
         const sub = new Uint8Array(W * (lb - la));
         for (let y = la; y < lb; y++) sub.set(bw.subarray(y * W + lx0, y * W + lx1), (y - la) * W + lx0);
         const { comps: lc } = JP.cc(sub, W, lb - la);
-        const chars = splitChars(lc.filter(c => c.a > 4), lb - la).map(c => ({ ...c, y0: c.y0 + la, y1: c.y1 + la }));
+        // 歌詞的左右部首可能分離。先把同一個漢字的筆畫合併，再去掉音符間的大片空白。
+        const ink = lc.filter(c=>c.a>4);
+        const chars = splitChars(ink,lb-la).map(c=>({...c,y0:c.y0+la,y1:c.y1+la}));
+        for(let j=chars.length-1;j>0;j--){
+          const a=chars[j-1],b=chars[j],h=lb-la;
+          if (b.x0-a.x1<.29*h && b.x1-a.x0<1.23*h) {
+            a.x1=b.x1; a.y0=Math.min(a.y0,b.y0); a.y1=Math.max(a.y1,b.y1); chars.splice(j,1);
+          }
+        }
         if (chars.length < 2) continue;
         // 跟音符的對應
         const eligible = r.notes.filter(n => n.deg !== 0);
@@ -3341,11 +3487,27 @@ async function build(st, dst, srcKeyName, progress = () => {}, opts = {}) {
         // 辨識：整行一次，字數對得上就直接用；對不上就一個字一個字認
         let texts = null;
         if (useOcr) {
-          progress(`辨識歌詞（第 ${pi} 頁第 ${ri + 1} 行）…`);
+          progress(`辨識歌詞（第 ${pi} 頁第 ${ri + 1} 行）…`); await new Promise(resolve => setTimeout(resolve, 0));
           const x0 = Math.min(...chars.map(c => c.x0)), x1 = Math.max(...chars.map(c => c.x1));
-          const whole = [...(await OCR.rec(crop(cv, x0, la, x1, lb, 0.2 * (lb - la)))).text.replace(/\s/g, "")];
-          if (whole.length === chars.length) texts = whole;
-          else {
+          const h=lb-la, pad=Math.ceil(h*.16), gap=Math.ceil(h*.10);
+          const strip=document.createElement("canvas");
+          strip.width=chars.reduce((sum,c)=>sum+c.x1-c.x0+gap, 2*pad);
+          strip.height=h+2*pad;
+          const ctx=strip.getContext("2d",{willReadFrequently:true});
+          ctx.fillStyle="#fff";ctx.fillRect(0,0,strip.width,strip.height);
+          let pos=pad;
+          for(const c of chars){
+            const w=c.x1-c.x0;
+            ctx.drawImage(cv,c.x0,la,w,h,pos,pad,w,h); pos+=w+gap;
+          }
+          const packed=await OCR.rec(crop(strip,0,0,strip.width,strip.height,0));
+          const whole=[...packed.text.replace(/\s/g,"")];
+          if (whole.length===chars.length) texts=whole;
+          if (!texts) {
+            const raw=[...(await OCR.rec(crop(cv,x0,la,x1,lb,.2*h))).text.replace(/\s/g,"")];
+            if(raw.length===chars.length) texts=raw;
+          }
+          if(!texts) {
             texts = [];
             for (const c of chars) {
               const q = await OCR.rec(crop(cv, c.x0, la, c.x1, lb, 0.35 * (lb - la)));
@@ -3354,9 +3516,13 @@ async function build(st, dst, srcKeyName, progress = () => {}, opts = {}) {
           }
         }
         const clean = (t) => (!t || /^[.,:;+\-_'"`~!?。，、]$/.test(t)) ? "□" : t;
-        const charText = new Map(chars.map((c, i) => [c, texts ? clean(texts[i]) : "□"]));
+        const charText = new Map(chars.map((c, i) => {
+          const flat = c.x1-c.x0 > .68*(lb-la) && c.y1-c.y0 < .24*(lb-la);
+          return [c, flat ? "一" : texts ? clean(texts[i]) : "□"];
+        }));
         const verse = eligible.map(n => used.has(n) ? charText.get(used.get(n)) : "*");
         const real = verse.filter(v => v !== "*");
+        if (/^(?:主歌|副歌|間奏|尾奏|前奏|橋段|過門|尾段|導歌|間段)[一二三四五六七八九十0-9]*$/.test(real.join(""))) continue;
         // 真的歌詞：大部分要是中文字（或英文單字）；只認出數字、標點、□ 的是指法或記號，不是歌詞
         const good = real.filter(v => /[\u4e00-\u9fff]/.test(v) || /^[A-Za-z]{2,}$/.test(v));
         if (real.length < 2 || good.length < real.length * 0.6) continue;
@@ -3396,13 +3562,15 @@ async function build(st, dst, srcKeyName, progress = () => {}, opts = {}) {
         while (i + 1 < it2.length && it2[i + 1].t === "n" && !(it2[i + 1].ann || []).length && beamJoined(it2[i].n, it2[i + 1].n)) { i++; tok += noteTok(it2[i].n); }
         toks.push(tok);
       }
-      sys.push({ line: toks.join(" "), verses: r.verses || [], sys: r.sys, part: r.part });
+      sys.push({ line: toks.join(" "), verses: r.verses || [], sys: r.sys, part: r.part, numbered:r.numbered });
     }
   }
+  const unbarred = sys.length && !sys.some(s => s.line.replace(/\[[^\]]*\]/g,"").includes("|"));
+  if (unbarred) for (const s of sys) s.line += " |";
   const key = "1=" + dst;
   let out = `標題：${head.title || (st.base || "")}\n副標：${head.subtitle}\n調：${key}${srcKeyName ? `（原調 1=${srcKeyName}）` : ""}\n拍：${head.time}\n速度：${head.tempo}\n\n`;
   const nParts = Math.max(1, ...sys.map(s => s.part + 1));
-  opts.result = { forced: nWant > 1, autoLinks, nParts };
+  opts.result = { forced: nWant > 1, autoLinks, nParts, unbarred };
   if (nParts === 1) {
     for (const s of sys) {
       out += `譜：${s.line}\n`;
@@ -3418,6 +3586,10 @@ async function build(st, dst, srcKeyName, progress = () => {}, opts = {}) {
       for (const v of s.verses) out += `詞：${v.join(" ")}\n`;
       if (i + 1 === sys.length || sys[i + 1].sys !== s.sys) out += "\n";
     }
+  }
+  if (unbarred) {
+    opts.result.byLine=out.trim()+"\n";
+    return opts.byLine ? opts.result.byLine : meterBars(opts.result.byLine);
   }
   return fixTriplets(out.trim() + "\n");
 }
@@ -4774,7 +4946,7 @@ function jianpuToMidi(s, keyName) {
   return noteMidi({ deg: +m[2], acc: m[1] === "#" ? 1 : m[1] === "b" ? -1 : 0, oct: (m[3].match(/'/g) || []).length - (m[3].match(/,/g) || []).length }, keyName);
 }
 
-return { durOf, meterOf, beatsOf, checkBeats, autoChords, build, parse, serialize, removePart, swapParts, autoBeam, noteText, engrave, toPdf, retranspose, shiftPart, harmonize, noteMidi, keyOf, midiToJianpu, jianpuToMidi };
+return { meterBars, durOf, meterOf, beatsOf, checkBeats, autoChords, build, parse, serialize, removePart, swapParts, autoBeam, noteText, engrave, toPdf, retranspose, shiftPart, harmonize, noteMidi, keyOf, midiToJianpu, jianpuToMidi };
 })();
 </script>
 <script>/*! lamejs 1.2.1（MP3 編碼）| Copyright Alex Zhukov，改寫自 LAME（https://lame.sourceforge.net）
@@ -6828,7 +7000,13 @@ window.__jp = st;
 // 下拉選單
 const keyOpts = JP.KEY_NAMES.map(k => `<option value="${k}">1=${k}</option>`).join("");
 $("#src").innerHTML = `<option value="auto">自動偵測</option>` + keyOpts;
-$("#dst").innerHTML = keyOpts; $("#dst").value = "C";
+$("#dst").innerHTML = '<option value="original">保持原調（只整理成正式簡譜，不轉調）</option>' + keyOpts;
+$("#dst").value = "original";
+function scoreDestination() {
+  if ($("#dst").value !== "original") return $("#dst").value;
+  if ($("#src").value !== "auto") return $("#src").value;
+  return st.pages.flatMap(p => p.keys)[0]?.name || (st.pages.length ? "" : st.originalKey || keyFromText($("#plainIn").value) || st.dst || "C");
+}
 const audioKeys = '<option value="original">保持原調（依偵測結果）</option>' + keyOpts;
 $("#afDst").innerHTML = $("#tcDst").innerHTML = audioKeys;
 $("#afBeats").innerHTML = $("#tcBeats").innerHTML;
@@ -6955,10 +7133,14 @@ async function load(file) {
       if (pj) { restoreProject(pj, `已從「${file.name}」還原上次的文字譜與設定，可以直接修改。`); return; }
     }
     st.kind = /\.pdf$/i.test(file.name) || file.type === "application/pdf" ? "pdf" : "image";
+    st.byLine=null; st.pdfUnbarred=false; st.partsWarn=""; st.partCfg=[]; $("#partRows").dataset.sig="";
+    $("#pdfBars").disabled=false;
+    st.originalKey = ""; st.dst = "";
+    if (st.kind === "pdf" && !st.explicitDst) $("#dst").value = "original";
     status("準備辨識用的字形樣本…"); progress(0.02); await tick();
     JP.buildTemplates();
     if (st.kind === "pdf") await analyzePdf(); else await analyzeImage();
-    const n = st.pages.reduce((s, p) => s + p.notes.length, 0);
+    const n = st.pages.reduce((s, p) => s + (p.printed?.useText ? p.printed.rows.reduce((a,r)=>a+r.notes.length,0) : p.notes.length),0);
     const keys = [...new Set(st.pages.flatMap(p => p.keys.map(k => k.name)))];
     $("#detected").textContent = keys.length ? "偵測到原調：1=" + keys.join(" → 1=") : "沒偵測到原調，請手動選擇";
     $("#detected").className = keys.length ? "ok" : "warn";
@@ -6981,7 +7163,7 @@ function projectData() {
 async function readProject(bytes) {
   try {
     const doc = await openPdf(bytes.slice());
-    const at = await doc.getAttachments();
+    const at = await doc.getAttachments().finally(() => doc.destroy());
     const f = at && (at["jianpu-project.json"] || Object.values(at).find(a => /jianpu-project/.test(a.filename)));
     if (!f) return null;
     let pj = null;
@@ -7028,7 +7210,7 @@ function restoreProject(pj, msg) {
   $("#score").value = pj.text;
   const sc = SCORE.parse(pj.text), key = SCORE.keyOf(sc);
   if ([...$("#dst").options].some(o => o.value === key)) $("#dst").value = key;
-  st.dst = $("#dst").value; st.scoreKey = st.dst; st.scoreOct = +$("#oct").value;
+  st.dst = $("#dst").value; st.scoreKey = st.dst; st.scoreOct = +$("#oct").value; st.originalKey = st.dst;
   st.base = pj.base || sc.title || "簡譜";
   st.partCfg = Array.isArray(pj.partCfg) ? pj.partCfg : [];
   $("#partRows").dataset.sig = "";
@@ -7175,22 +7357,105 @@ async function analyzePdf() {
     status(`分析第 ${i}/${doc.numPages} 頁…`); progress(0.05 + 0.9 * (i - 1) / doc.numPages); await tick();
     const page = await doc.getPage(i);
     const base = page.getViewport({ scale: 1 });
-    let scale = 300 / 72; if (Math.max(base.width, base.height) * scale > 4200) scale = 4200 / Math.max(base.width, base.height);
+    let scale = 192 / 72; if (Math.max(base.width, base.height) * scale > 3100) scale = 3100 / Math.max(base.width, base.height);
     const vp = page.getViewport({ scale });
     const cv = document.createElement("canvas"); cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
     const g = cv.getContext("2d", { willReadFrequently: true }); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height);
     await page.render({ canvasContext: g, viewport: vp }).promise;
-    const keys = await textKeys(page, vp);
-    const res = JP.detectPage(grab(cv), { keys });
+    const tc = await page.getTextContent();
+    const keys = await textKeys(page, vp, tc);
+    const res = JP.detectPage(grab(cv), { keys, hasKey: st.pages.some(q => q.keys.length) });
+    const layout = pdfRows(tc,vp);
+    if (layout.rows.length) {
+      res.printed = layout;
+      const rows=layout.rows;
+      const textNotes=rows.reduce((a,r)=>a+r.notes.length,0);
+      const barCount=rows.reduce((a,r)=>a+(r.body.match(/\|/g)||[]).length,0);
+      // 用真實文字行的範圍排除行號和標題，保留數字下方畫出的減時線及音高點。
+      const h = res.geo?.Hm || 0;
+      if (h) {
+        for (const row of layout.rows) {
+          const group = res.notes.filter(n=>Math.abs(n.bottom-row.y)<h*.6).sort((a,b)=>a.cx-b.cx);
+          if (row.skip && group.length===row.notes.length+1) group.shift().isLabel=true;
+          if (row.notes.length===group.length) row.notes.forEach((t,k)=>{
+            const n=group[k];
+            n.deg=t.deg;
+            if (t.oct) n.oct=t.oct;
+            if (t.acc) n.acc=t.acc;
+            if (t.aug) n.aug=t.aug;
+            if (t.ul) n.printUl=t.ul;
+          });
+        }
+        res.notes=res.notes.filter(n=>!n.isLabel && !layout.headers.some(y=>Math.abs(n.bottom-y)<.5*h));
+      }
+      const encoded=layout.explicit || !res.notes.length ||
+        (!res.notes.some(n=>n.uls?.length || n.oct>0 || n.lowDotY) && (barCount || rows.some(r=>r.label || r.skip))) ||
+        (barCount && !res.notes.some(n=>n.uls?.length));
+      layout.useText = !!encoded &&
+        rows.every(r=>r.body.length<=4000 && !/[^0-7#b.,'_|\s()\-:\]]/.test(r.body)) &&
+        textNotes+barCount>=res.notes.length*.88 && textNotes<=16000 &&
+        (rows.length>=2 || rows[0].skip || textNotes>=4);
+    }
     res.index = i - 1; res.scale = scale; res.canvas = cv; res.srcSize = [base.width, base.height];
     res.map = (x, y) => vp.convertToPdfPoint(x, y);
     st.pages.push(res);
+    page.cleanup();
   }
+  await doc.destroy();
 }
 
 // 文字型 PDF：直接從文字層讀「1=D」或標題區的「Eb」
-async function textKeys(page, vp) {
-  const tc = await page.getTextContent();
+function pdfRows(tc,vp) {
+  const lines=[], rows=[], headers=[];
+  const pieces=tc.items.filter(t=>t.transform && t.str?.trim()).map(t=>{
+    const [x,y]=vp.convertToViewportPoint(t.transform[4],t.transform[5]);
+    return {x,y,h:t.height*vp.scale, text:t.str.trim().normalize("NFKC")};
+  }).sort((a,b)=>a.y-b.y||a.x-b.x);
+  for(const p of pieces) {
+    let line=lines.at(-1);
+    if(!line || Math.abs(line.y-p.y)>.3*Math.max(p.h,line.h)) lines.push(line={y:p.y,h:p.h,pieces:[]});
+    line.pieces.push(p);
+  }
+  let last=null, meter="",title="",tempo="";
+  for (const L of lines) {
+    const parts=L.pieces.sort((a,b)=>a.x-b.x);
+    const s=parts.map(p=>p.text).join(" ").replace(/[，]/g,",").replace(/♭/g,"b").replace(/♯/g,"#").replace(/[’′]/g,"'").replace(/[—–－]/g,"-");
+    const compact=s.replace(/\s/g,"");
+    if (/^(?:主歌|副歌|間奏|前奏|橋段|過門|尾段|尾奏|導歌|尾聲)(?:[一二三四五六七八九十0-9A-Z]*)$/.test(compact) || /^第?\d+\/\d+頁$/.test(compact)) {
+      headers.push(L.y); last=null; continue;
+    }
+    const tm=/(?:^|拍號?[:：]?|\s)(\d{1,2})\s*\/\s*(2|4|8|16)(?!\d)/.exec(s);
+    if (tm) meter=tm[1]+"/"+tm[2];
+    const speed=/(?:速度|BPM|♩)\s*[:=]?\s*(\d{2,3})/i.exec(s);
+    if(speed) tempo=speed[1];
+    if (tm||speed||/1\s*=|[詞作]曲[:：]/.test(s)) {headers.push(L.y);continue;}
+    if (!rows.length && !title && /[《》]|簡譜/.test(s)) {title=s; headers.push(L.y);continue;}
+    const prefix=/^\s*(?:(?:[（(]?(\d{1,3})[)）.、:：]\s*|(\d{1,3})\s+(?=[一二]))|)(?:([一二])\s*(?=[#b0-7]))?/.exec(s);
+    let body=s.slice(prefix[0].length);
+    let skip=!!(prefix[1]||prefix[2]);
+    if(!skip && parts.length>1 && /^\d{1,3}$/.test(parts[0].text) && parts[0].h<.78*parts[1].h){
+      body=body.replace(/^\d+\s+/,"");skip=true;
+    }
+    const notes=[...body.matchAll(/([#b]?)([0-7])([',]*)(_*)(\.*)/g)].map(m=>({
+      deg:+m[2],acc:m[1]==="#"?1:m[1]==="b"?-1:0,
+      oct:[...m[3]].reduce((a,t)=>a+(t==="'"?1:-1),0),ul:m[4].length,aug:m[5].length
+    }));
+    if (notes.length && /^[\s|:#b0-7',_().\-\]]+$/.test(body) && (notes.length>=2 || skip || prefix[3] || /[-|]/.test(body))) {
+      rows.push(last={y:L.y,skip,notes,body,label:prefix[3]==="一"?1:prefix[3]==="二"?2:0,verses:[],h:L.h});
+    } else if(last && /[\u3400-\u9fff]/.test(s) && L.y-last.y<3*last.h && !/[:：]/.test(s)) {
+      const chars=[...compact].filter(c=>/[\u3400-\u9fff*]/.test(c));
+      if(chars.length && chars.length<=last.notes.length) last.verses.push(chars);
+    }
+  }
+  // 沒有括號的純數字序號必須具備連續性和獨立的左邊欄，避免拿掉開頭的 1 或 2。
+  const indexed=rows.map(r=>/^(\d{1,3})\s{2,}([#b0-7].*)$/.exec(r.body));
+  if(rows.length>=3 && indexed.every((m,i)=>m && +m[1]===+indexed[0][1]+i)) {
+    rows.forEach((r,i)=>{r.body=indexed[i][2];r.skip=true;r.notes.splice(0,indexed[i][1].length);});
+  }
+  const explicit=rows.some(r=>/[',_]/.test(r.body));
+  return {rows,headers,meter,title,tempo,explicit};
+}
+async function textKeys(page, vp, tc) {
   const keys = [];
   const re = /1\s*[=＝]\s*([#♯b♭]?)\s*([A-Ga-g])\s*([#♯b♭]?)(?![a-z])/;
   const reKey = new RegExp("\\b[Kk][Ee][Yy]\\s*[:：=]?\\s*(" + KEY_PAT + ")(?![a-z])");   // 「Key: Eb」
@@ -7237,16 +7502,38 @@ async function analyzeImage() {
 
 // ───── 轉調並產生 PDF ─────
 $("#go").addEventListener("click", convert);
+$("#dst").addEventListener("change", e => { if (e.isTrusted) st.explicitDst = $("#dst").value !== "original"; });
 ["#dst", "#src", "#spell", "#oct", "#red", "#mode"].forEach(s => $(s).addEventListener("change", () => st.pages.length && !st.busy && convert()));
 $("#style").addEventListener("change", () => st.pages.length && showText());
 $("#parts").addEventListener("change", () => { st.scoreFile = null; st.partCfg = []; if (st.pages.length && !st.busy && $("#mode").value === "score") convert(); });
+$("#pdfBars").addEventListener("change", () => {
+  if (!st.pages.length || st.busy || !st.pdfUnbarred || $("#mode").value!=="score") return;
+  if ($("#score").value.trim()!==st.scoreText.trim() && !confirm("重新分節會取代手動修改，確定繼續？")) {
+    $("#pdfBars").value = $("#pdfBars").value==="meter" ? "line" : "meter"; return;
+  }
+  if (!flushSave()) return status("無法暫存，請先另存專案。","err");
+  if (!st.byLine) { st.scoreFile=null; convert(); return; }
+  const next=$("#pdfBars").value==="line" ? st.byLine : SCORE.meterBars(st.byLine);
+  if(SCORE.parse(next).errors.length) return status("無法重新分節，已保留原譜。","err");
+  $("#score").value=st.scoreText=next;
+  VED.clearHistory();
+  renderScore(); fitImported();
+  status($("#pdfBars").value==="line" ? "已依每句分節，拍數不同的句子會標紅供校對。" : "已依拍號重新分節。","ok");
+});
 
+function fitImported() {
+  if (st.pdfUnbarred && $("#layoutMsg").textContent) {
+    $("#perLine").value="0"; $("#eqBar").checked=false; renderScore();
+  }
+}
 async function convert() {
   if (!st.pages.length || st.busy) return;
-  st.busy = true; $("#go").disabled = true;
+  st.busy = true; $("#go").disabled = true; $("#pdfBars").disabled=true;
   try {
-    const src = $("#src").value, dst = $("#dst").value;
-    status("轉調中…"); progress(0.3); await tick();
+    const src = $("#src").value, dst = scoreDestination();
+    if (src==="auto" && !st.pages.some(p=>p.keys.length)) throw Error("請先在「原調」選擇這份譜的調性。");
+    if (!dst) throw Error("請先在「原調」選擇這份譜的調性。");
+    status($("#dst").value === "original" ? "正在整理原調簡譜…" : "轉調中…"); progress(0.3); await tick();
     JP.applyTranspose(st.pages, src, dst, $("#spell").value, +$("#oct").value);
     const mode = $("#mode").value;
     $("#scorePane").hidden = mode !== "score"; $("#overlayPane").hidden = mode === "score";
@@ -7256,8 +7543,10 @@ async function convert() {
       if (!st.scoreText || st.scoreFile !== st.file) {
         status("辨識標題、歌詞、註記…（第一次大約 10～40 秒）"); progress(0.5); await tick();
         st.base = st.file.name.replace(/\.[^.]+$/, "");
-        const bopt = { parts: +$("#parts").value };
+        const bopt = { src, oct: +$("#oct").value, spell: $("#spell").value, parts: +$("#parts").value, byLine: $("#pdfBars").value === "line" };
         st.scoreText = await SCORE.build(st, dst, srcName, (m) => status(m), bopt);
+        st.pdfUnbarred = bopt.result?.unbarred;
+        st.byLine=bopt.result?.byLine;
         VED.clearHistory();
         // 指定了幾部，但原譜看不出有分部：提醒（工具不會自己編第二部）
         st.partsWarn = bopt.result && bopt.result.forced && !bopt.result.autoLinks
@@ -7265,16 +7554,19 @@ async function convert() {
         st.scoreFile = st.file; st.scoreKey = dst; st.scoreSpell = $("#spell").value; st.scoreOct = +$("#oct").value;
       } else {
         st.scoreText = SCORE.retranspose($("#score").value, dst, $("#spell").value, +$("#oct").value - st.scoreOct);
+        if (st.byLine) st.byLine=SCORE.retranspose(st.byLine,dst,$("#spell").value,+$("#oct").value-st.scoreOct);
         st.scoreKey = dst; st.scoreOct = +$("#oct").value;
       }
       $("#score").value = st.scoreText;
       st.base = st.file.name.replace(/\.[^.]+$/, ""); st.dst = dst;
       st.title = `${st.base}　1=${dst}（原調 1=${srcName}）`; st.titleOld = `${st.base}　原譜 1=${srcName}`;
       showText();
-      setReady(true);
+      setReady(true); showTab("edit");
       renderScore();
+      fitImported();
       if (st.partsWarn) status(st.partsWarn, "err");
-      else status(`完成！已轉成 1=${dst}。請校對左邊的文字譜，右邊是新譜預覽。`, "ok");
+      else if (st.pdfUnbarred && $("#pdfBars").value==="meter" && SCORE.checkBeats(SCORE.parse(st.scoreText)).length) status("聲部拍數不一致，已保留原句分節。請先校對各部拍數。","err");
+      else status("完成！" + ($("#dst").value === "original" ? "已保持原調" : "已轉成") + " 1=" + dst + "。請校對音符、歌詞與每小節拍數。", "ok");
       return;
     }
     st.outBytes = await buildPdf(dst, $("#red").checked);
@@ -7286,7 +7578,7 @@ async function convert() {
     setReady(true);
     status(`完成！已轉成 1=${dst}。可以下載 PDF 或文字檔。`, "ok");
   } catch (e) { console.error(e); status(e.message, "err"); }
-  finally { st.busy = false; $("#go").disabled = false; progress(1); }
+  finally { st.busy = false; $("#go").disabled = false; $("#pdfBars").disabled=false; progress(1); }
 }
 
 async function buildPdf(dst, red) {
@@ -7417,7 +7709,7 @@ function showAudioResult(res) {
   st.audio = res;
   const opt = res.analysis.opt;
   $("#src").value = "auto";
-  $("#dst").value = st.dst = st.scoreKey = res.dst;
+  $("#dst").value = st.dst = st.scoreKey = res.dst; st.originalKey = res.keyName;
   st.scoreOct = opt.oct;
   $("#score").value = res.text;
   $("#mode").value = "score"; setMode("score");
@@ -7589,7 +7881,7 @@ $("#pStop").addEventListener("click", () => AUDIO.stop());
 // 調號：「1=G」「1=Bb」「1=F#」「Key: Eb」
 const PLAIN_KEY_RE = new RegExp("(1\\s*[=＝]\\s*|\\b[Kk][Ee][Yy]\\s*[:：=]?\\s*)(" + KEY_PAT + ")(?![a-z])");
 function plainConvert() {
-  const src = $("#src").value, dst = $("#dst").value, spell = $("#spell").value, octShift = +$("#oct").value;
+  const src = $("#src").value, dst = scoreDestination(), spell = $("#spell").value, octShift = +$("#oct").value;
   const lines = $("#plainIn").value.split(/\r?\n/);
   const docComb = /[\u0307\u0323]/.test($("#plainIn").value);   // 原文用上下加點，就全部用上下加點
   let cur = src !== "auto" ? src : null;
@@ -7704,7 +7996,7 @@ $("#plainScore").addEventListener("click", () => {
   if (!$("#plainOut").value.trim()) plainConvert();
   const txt = $("#plainOut").value; if (!txt.trim()) return;
   if (!switchWork()) return;
-  const dst = $("#dst").value;
+  const dst = scoreDestination();
   $("#score").value = plainToScore(txt, dst);
   st.fromPlain = true; st.scoreKey = dst; st.scoreOct = +$("#oct").value; st.base = st.base || "簡譜"; st.dst = dst;
   st.pages = []; st.file = null; st.base = SCORE.parse($("#score").value).title || "簡譜";
@@ -7715,15 +8007,15 @@ $("#plainScore").addEventListener("click", () => {
 ["#dst", "#src", "#spell", "#oct"].forEach(s => $(s).addEventListener("change", () => {
   if ($("#plainIn").value.trim() && $("#plainOut").value) plainConvert();
   if (st.fromPlain && !st.pages.length && $("#score").value) {
-    $("#score").value = SCORE.retranspose($("#score").value, $("#dst").value, $("#spell").value, +$("#oct").value - st.scoreOct);
-    st.scoreOct = +$("#oct").value; st.dst = $("#dst").value; renderScore();
+    $("#score").value = SCORE.retranspose($("#score").value, scoreDestination(), $("#spell").value, +$("#oct").value - st.scoreOct);
+    st.scoreOct = +$("#oct").value; st.dst = scoreDestination(); renderScore();
   }
 }));
 $("#plainCopy").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText($("#plainOut").value); } catch { const ta = document.createElement("textarea"); ta.value = $("#plainOut").value; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
   $("#plainMsg").textContent = "已複製轉換結果。"; $("#plainMsg").className = "status ok";
 });
-$("#plainDl").addEventListener("click", () => download("\ufeff" + $("#plainOut").value, `簡譜_${$("#dst").value}調.txt`, "text/plain;charset=utf-8"));
+$("#plainDl").addEventListener("click", () => download("\ufeff" + $("#plainOut").value, `簡譜_${scoreDestination()}調.txt`, "text/plain;charset=utf-8"));
 setReady(false);
 
 // ───── 分部與音域 ─────
