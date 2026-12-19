@@ -620,6 +620,15 @@
   body.app #playAll:hover:not(:disabled) { background:#794964 !important; }
   .pages button.on { color:#4a3045; }
   .rail .rsep { background:#594c5b; }
+  .rail { overflow-x:hidden; }
+  .rail::-webkit-scrollbar { width:5px; }
+  .rail::-webkit-scrollbar-thumb { background:#a77c90; border-radius:4px; }
+  .rail button { max-width:100%; flex:none; }
+  @media (max-height:660px) {
+    .rail { padding-block:4px; gap:1px; }
+    .rail button { padding-block:4px; }
+    .rail .rsep { margin-block:2px; }
+  }
   .rail button:focus-visible { outline:2px solid #ffe0ea; outline-offset:-2px; }
   .rail button.on::before { content:""; position:absolute; inset:24% auto 24% -4.5px; width:3.5px; border-radius:4px; background:#c9959a; }
   .rail button.on b { color:#ffdae4; }
