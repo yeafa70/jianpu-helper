@@ -675,6 +675,12 @@
   #g13 .ytb:hover { background:#fff; }
   #g13 .lict pre, #guide .qa, #guide .step { background:#fcf9fb; }
   #guide .toc input, #guide kbd { border-color:#dacbd4; }
+  #guide .guideSearch { display:block; position:relative; margin-bottom:6px; color:#8e5b76; }
+  #guide .guideSearch svg { position:absolute; top:50%; left:12px; transform:translateY(-50%); pointer-events:none; }
+  #guide #gSearch { display:block; box-sizing:border-box; margin:0; padding-left:41px; color:var(--ink); }
+  #guide #gSearch::placeholder { color:#776b75; opacity:1; }
+  #guide #gSearch:focus { outline:2px solid #8e5b76; outline-offset:1px; border-color:#8e5b76; }
+  #guide .guideSearch:focus-within { color:#71425e; }
   #guide .toc a.on, #guide .gt th { background:#f6ecf1; }
   #guide .toc a:hover { background:#faf3f6; }
   #guide .toc .acts button, #guide .sec h2 .ic { color:#79445f; }
@@ -1345,7 +1351,10 @@ G       Em      C       D7
 </script>
 <div id="guide" hidden>
   <aside class="toc">
-    <input id="gSearch" placeholder="🔍 搜尋說明，例如：歌詞、MP3、陶笛">
+    <label class="guideSearch">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><circle cx="10.4" cy="10.4" r="7.05"/><path d="m15.6 15.6 5.5 5.5"/></svg>
+      <input id="gSearch" aria-label="搜尋使用說明" placeholder="搜尋說明，例如歌詞">
+    </label>
     <div class="grp">開始使用</div>
     <a href="#g1"><span class="n">1</span>快速開始（3 步驟）</a>
     <a href="#g2"><span class="n">2</span>上傳樂譜或音檔</a>
